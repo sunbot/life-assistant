@@ -39,6 +39,8 @@ export interface AnswerScreenProps {
   listenScript: string;
   /** Opens the full explanation. Omit when there is nothing more to say. */
   onMore?: () => void;
+  /** Extra content under the actions (preview-only controls). */
+  footer?: ReactNode;
 }
 
 /**
@@ -59,6 +61,7 @@ export function AnswerScreen(p: AnswerScreenProps) {
           <Button variant={p.action.variant} icon={p.action.icon} label={p.action.label} onPress={p.action.onPress} />
           <ListenControls script={p.listenScript} prominence="secondary" />
           {p.onMore ? <Button variant="navigation" icon="document" label={ko.answer.more} onPress={p.onMore} /> : null}
+          {p.footer}
         </>
       }
     >

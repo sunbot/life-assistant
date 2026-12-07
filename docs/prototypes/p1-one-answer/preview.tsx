@@ -1,13 +1,16 @@
 import { registerRootComponent } from 'expo';
 import { useFonts } from 'expo-font';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   AnswerScreen,
   AppText,
   Button,
+  Card,
+  FamilyReview,
+  type FamilyVerdict,
   HomeAction,
   InsuranceExplanation,
   ScamWarningView,
@@ -36,7 +39,10 @@ type Screen =
   | 'scamB'
   | 'todayB'
   | 'apptB'
-  | 'familyB';
+  | 'familyB'
+  | 'sentB'
+  | 'replyB'
+  | 'familyView';
 
 function Preview() {
   const [loaded, error] = useFonts(fontSources);
@@ -44,6 +50,9 @@ function Preview() {
   const [scale, setScale] = useState(1);
   const [language, setLanguage] = useState<Lang>('en');
   const [todayDone, setTodayDone] = useState(false);
+  const [asked, setAsked] = useState(false);
+  const [verdict, setVerdict] = useState<FamilyVerdict | null>(null);
+  const [note, setNote] = useState<number | null>(null);
   setLang(language);
   if (!loaded && !error) return null;
 
@@ -54,6 +63,20 @@ function Preview() {
   const notReady = () => go('notReady');
   const bill = sampleInsuranceBill(language);
   const scam = sampleScamWarning(language);
+  const startLoop = () => {
+    setAsked(false);
+    setVerdict(null);
+    setNote(null);
+  };
+  const previewLink = (label: string, to: Screen) => (
+    <Card>
+      <AppText variant="metadata" color={palette.textMuted}>
+        Preview only, not part of her app:
+      </AppText>
+      <Button variant="secondary" icon="play" label={label} onPress={() => reset(to)} />
+    </Card>
+  );
+  const familyNotes = ["Don't tap anything. I'll look at it tonight.", 'Thanks for asking me first!'];
 
   let body;
   switch (screen) {
@@ -95,6 +118,12 @@ function Preview() {
     case 'homeB':
       body = (
         <ScreenLayout title={ko.home.title} onBack={back}>
+          {asked ? (
+            <Card tone={verdict ? (verdict === 'scam' ? 'danger' : verdict === 'safe' ? 'completed' : 'info') : 'unverified'}>
+              <AppText variant="heading">{verdict ? ko.ask.answeredHome : ko.ask.waitingHome}</AppText>
+              {verdict ? <Button variant="secondary" icon="family" label={ko.ask.seeAnswer} onPress={() => go('replyB')} /> : null}
+            </Card>
+          ) : null}
           <HomeAction icon="camera" label={ko.home.explain} onPress={() => go('billB')} />
           <HomeAction icon="clock" label={ko.home.today} onPress={() => go('todayB')} />
           <HomeAction icon="calendar" label={ko.home.nextAppointment} onPress={() => go('apptB')} />
@@ -138,7 +167,7 @@ function Preview() {
           answer={ko.answer.scamAnswer}
           facts={scam.doNot}
           badges={<StatusBadge tone="danger" emphasis="solid" label={`${ko.scam.riskLabel} ${ko.scam.risk[scam.risk]}`} />}
-          action={{ label: ko.answer.showFamily, icon: 'family', variant: 'protective', onPress: notReady }}
+          action={{ label: ko.ask.askFamily, icon: 'family', variant: 'protective', onPress: () => { setAsked(true); setVerdict(null); setNote(null); go('sentB'); } }}
           listenScript={[ko.answer.scamAnswer, ...scam.doNot].join(' ')}
           onMore={() => go('scam')}
         />
@@ -194,6 +223,66 @@ function Preview() {
       );
       break;
 
+    case 'sentB':
+      body = (
+        <AnswerScreen
+          onBack={back}
+          tone="info"
+          icon="family"
+          label={ko.ask.sentLabel}
+          answer={ko.ask.sentAnswer}
+          badges={<StatusBadge tone="unverified" label={ko.ask.waitingHome} />}
+          action={{ label: ko.answer.ok, icon: 'checkCircle', variant: 'primary', onPress: () => reset('homeB') }}
+          listenScript={ko.ask.sentAnswer}
+          footer={previewLink("Open Sam's phone", 'familyView')}
+        />
+      );
+      break;
+    case 'replyB': {
+      const v = verdict ?? 'call';
+      const answer = v === 'safe' ? ko.ask.safeAnswer : v === 'scam' ? ko.ask.scamAnswer : ko.ask.callAnswer;
+      const facts = note !== null ? [ko.ask.note(ko.ask.notes[note])] : undefined;
+      body = (
+        <AnswerScreen
+          onBack={back}
+          tone={v === 'safe' ? 'completed' : v === 'scam' ? 'danger' : 'info'}
+          icon={v === 'safe' ? 'shieldCheck' : v === 'scam' ? 'shieldAlert' : 'phone'}
+          label={ko.ask.replyLabel}
+          answer={answer}
+          facts={facts}
+          badges={v === 'safe' ? <StatusBadge tone="completed" label={ko.ask.checkedBadge} /> : undefined}
+          action={{ label: ko.answer.ok, icon: 'checkCircle', variant: 'primary', onPress: () => reset('homeB') }}
+          listenScript={[answer, ...(facts ?? [])].join(' ')}
+          footer={previewLink('Try a different answer (Sam)', 'familyView')}
+        />
+      );
+      break;
+    }
+    case 'familyView':
+      body = (
+        <SafeAreaView style={styles.family} edges={['top', 'left', 'right']}>
+          <ScrollView contentContainerStyle={styles.familyScroll}>
+            <View style={styles.familyBack}>
+              <Button variant="navigation" icon="back" label="Preview menu" onPress={() => setStack(['menu'])} />
+            </View>
+            <FamilyReview
+              warning={sampleScamWarning('en')}
+              aiVerdict="likely a scam (high risk)"
+              aiReasons={['No real delivery company is named.', 'It asks her to tap an unknown link.', 'It pushes her to act fast.']}
+              notes={familyNotes}
+              note={note}
+              onNote={setNote}
+              answered={asked ? verdict : null}
+              onAnswer={(v) => { setAsked(true); setVerdict(v); }}
+            />
+            {asked && verdict ? (
+              <View style={styles.familyBack}>{previewLink("Back to Mom's phone: she gets a notification", 'replyB')}</View>
+            ) : null}
+          </ScrollView>
+        </SafeAreaView>
+      );
+      break;
+
     default:
       body = (
         <ScreenLayout title="Design preview">
@@ -202,11 +291,14 @@ function Preview() {
             to compare.
           </AppText>
           <AppText variant="heading">B · One answer (new)</AppText>
-          <Button variant="primary" icon="home" label="B · Home" onPress={() => reset('homeB')} />
+          <Button variant="secondary" icon="home" label="B · Home" onPress={() => reset('homeB')} />
           <Button variant="secondary" icon="document" label="B · Insurance bill" onPress={() => reset('billB')} />
           <Button variant="secondary" icon="shieldAlert" label="B · Scam text" onPress={() => reset('scamB')} />
           <Button variant="secondary" icon="clock" label="B · Today's task" onPress={() => { setTodayDone(false); reset('todayB'); }} />
           <Button variant="secondary" icon="calendar" label="B · Doctor visit" onPress={() => reset('apptB')} />
+          <AppText variant="heading">C · Ask my family (new)</AppText>
+          <Button variant="primary" icon="play" label="C · Start: Mom gets a scam text" onPress={() => { startLoop(); reset('scamB'); }} />
+          <Button variant="secondary" icon="family" label="C · Sam's phone (family view)" onPress={() => reset('familyView')} />
           <AppText variant="heading">A · Current design</AppText>
           <Button variant="secondary" icon="home" label="A · Home" onPress={() => reset('homeA')} />
           <Button variant="secondary" icon="document" label="A · Insurance bill" onPress={() => reset('insurance')} />
@@ -245,6 +337,9 @@ function Preview() {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#E9E4DA', alignItems: 'center' },
   phone: { flex: 1, width: '100%', maxWidth: 430, backgroundColor: palette.canvas },
+  family: { flex: 1, backgroundColor: palette.surface },
+  familyScroll: { paddingBottom: 48 },
+  familyBack: { paddingHorizontal: 20, paddingTop: 8 },
 });
 
 registerRootComponent(Preview);
