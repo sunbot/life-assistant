@@ -42,7 +42,52 @@ Status legend: ✅ follows spec · 🔎 interpretation, please confirm · ⏸ pr
 
 ## C. Proposed deviations (not implemented; need approval)
 
-None so far. Any future change that departs from the written spec gets listed here **before** it is implemented.
+Any change that departs from the written spec gets listed here **before** it is implemented.
+
+### P1 · "One answer" screens ⏸ proposed by the owner, prototyped in the web preview only
+
+**Idea:** one tap from Home gives **one answer and one next step**. The full explanation moves behind "More details" (자세히 보기).
+
+**Screen layout, top to bottom:**
+1. Back.
+2. One card containing:
+   - what this is (small label, e.g. "Sample Insurance 자동차 보험 청구서");
+   - the answer (title size, e.g. "지금 따로 하실 일은 없어요.");
+   - up to three short facts (amount, due date, autopay; or the "don't" lines for a scam);
+   - the sender-verification chip.
+3. At the bottom of the screen:
+   - **one** filled main action;
+   - 소리로 듣기 (outlined);
+   - 자세히 보기 (navigation-style link) → today's full explanation screen.
+
+**Main action per screen:**
+
+| Screen | Main action |
+|---|---|
+| Bill | 알겠어요 (back) |
+| Scam | 가족에게 보여주기 (protective red) |
+| Today | 다 했어요 |
+| Doctor visit | 병원에 전화하기 |
+| Family help | 가족에게 전화하기 |
+
+**Where it departs from the spec:**
+- Section 05 explanation order: "what is it / why it matters" and the original text move to a second screen instead of the same page.
+- Section 04: on calm screens, 소리로 듣기 is no longer the dominant (filled) action; the next step is. Listen stays on every screen, outlined.
+- Actions sit at the bottom of the screen when content is short (`ScreenLayout` `actionsAtBottom`). They still scroll with the content, so this is not a fixed footer and keeps working at 200% text.
+
+**Rules kept:**
+- Anything she must act on is always on the first screen; "More details" only adds the why.
+- Scam "don't" lines stay on the first screen.
+- Sender-verification and data-integrity rules are unchanged.
+
+**Why:** an older user is better served by "one tap, one answer, one action" than by a scrolling page with 2–3 actions at the bottom. In design A she had to scroll to find the actions.
+
+**Prototype findings (390 × 844, 100% text):**
+- Today, doctor and family fit with lots of room.
+- Scam fits fully.
+- The bill fits in Korean except the 자세히 보기 link; English needs a short scroll. On a real iPhone 12 the safe areas leave about 760 pt, so the bill screen will likely need a small scroll or a shorter label.
+
+**Status:** waiting for the owner's review of the preview, then a spec update (sections 04 and 05) before implementation.
 
 ## Known gaps to validate
 
